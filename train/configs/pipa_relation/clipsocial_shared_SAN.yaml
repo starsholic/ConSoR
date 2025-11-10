@@ -1,0 +1,56 @@
+trainer:
+  devices: 2
+  max_epochs: 6
+  strategy: ddp
+  logger:
+    class_path: pytorch_lightning.loggers.WandbLogger
+    init_args:
+      name: pipa_relation_shared_san_formal
+      project: pipa_relation_tune_prompt
+      save_dir: lightning_logs/${trainer.logger.init_args.name}
+      offline: False
+data:
+  batch_size: 16 # can be larger since img_size only 224
+  num_workers: 32
+
+model:
+  network:
+    class_path: src.models.ClipSocial_shared_SAN
+    init_args:
+      clip_arch: 'ViT-B/16'
+      visual_words: 
+        path: projects/transocial/data/pipa/visual_words/pipa_visual_words_top10.json
+        cls_names: ['father-child', 'mother-child', 'grandpa-grandchild', 'grandma-grandchild', 'friends','siblings','classmates','lovers','presenter-audience','teacher-student','trainer-trainee','leader-subordinate','band members','dance team members','sport team members','colleagues']
+      visual_words_top: 5
+      prompt_element: ['scene_categories','scene_attributes','categories','emotions'] # 'categories','scene_categories','scene_attributes','emotions'
+      visual_trainable_layers: 0
+      text_trainable_layers: 0
+      reason_module:
+        nhead: 8
+        inter_num_layers: 1
+        context_num_layers: 1
+      hidden_dim: 512
+      gated: True
+      vit_version: "vit_w60n6d4_patch16"
+      vit_pretrain: False
+      vit_image_size: 224
+      drop_path_rate: 0
+      san_fusion_type: "add"
+      fusion_map: ["0->0", "3->1", "6->2", "9->3","12->4"]
+      input_shape: [768,768,768,768,768,768,768,768,768,768,768,768,768]
+      text_fusion_map: ["3->1", "6->2", "9->3","12->4"]
+      text_input_shape: [512,512,512,512,512,512,512,512,512,512,512,512,512]
+      clip_resolution: 224
+      CLIP_FROZEN_EXCLUDE: ['box_head','box_proj','san','context_transformer','inter_transformer','image_gate']
+      frcnn_dim: 60
+      class_num: 16
+
+  solver:
+    optimizer:
+      pretrained_lr: 0.000005
+      rest_lr: 1e-4
+      weight_decay: 0.05
+    lr_scheduler:
+      class_path: torch.optim.lr_scheduler.CosineAnnealingLR
+      init_args:
+        T_max: ${trainer.max_epochs}
